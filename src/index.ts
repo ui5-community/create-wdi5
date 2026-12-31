@@ -18,7 +18,8 @@ const DEV_DEPS = [
     "wdio-ui5-service@3"
 ]
 
-const DEV_DEPS_TS = [...DEV_DEPS, "ts-node", "typescript", "@openui5/types"]
+const DEV_DEPS_TS = [...DEV_DEPS, "ts-node", "typescript"]
+const DEFAULT_UI5_TYPES = "@openui5/types"
 let configPath = "./webapp/test/e2e/"
 let fullConfigPath: string
 let BASE_URL = "http://localhost:8080/index.html"
@@ -95,9 +96,27 @@ async function initJS() {
     console.log(greenBright("👍 done!"))
 }
 
+async function getProjectUI5Types(): Promise<string | undefined> {
+    try {
+        const pkg = JSON.parse(await fs.readFile("package.json", "utf8"))
+        // Older UI5 projects use ts-types-esm instead of types.
+        return ["@sapui5/types", "@sapui5/ts-types-esm", DEFAULT_UI5_TYPES, "@openui5/ts-types-esm"].find(
+            (name) => pkg.devDependencies?.[name] || pkg.dependencies?.[name]
+        )
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined
+        throw error
+    }
+}
+
 async function initTS() {
+    const projectTypes = await getProjectUI5Types()
     console.log(gray(`≡> copying tsconfig.json into "${relativeTestDir}"...`))
-    await fs.copyFile(`${__dirname}/../templates/test/tsconfig.json`, path.resolve(absoluteTestDir, "tsconfig.json"))
+    const template = await fs.readFile(`${__dirname}/../templates/test/tsconfig.json`, "utf8")
+    await fs.writeFile(
+        path.resolve(absoluteTestDir, "tsconfig.json"),
+        template.replace("%ui5Types%", projectTypes ?? DEFAULT_UI5_TYPES)
+    )
 
     const wdioConf = path.resolve(fullConfigPath, "wdio.conf.ts")
     console.log(gray(`≡> copying wdio.conf.ts into "${configPath}"`))
@@ -110,7 +129,8 @@ async function initTS() {
     console.log(greenBright("👍 done!"))
 
     console.log(gray("≡> installing wdio + wdi5 and adding them as dev dependencies..."))
-    _installDevDependencies(DEV_DEPS_TS)
+    // Reinstalling without a version would override the application's chosen range.
+    _installDevDependencies(projectTypes ? DEV_DEPS_TS : [...DEV_DEPS_TS, DEFAULT_UI5_TYPES])
     console.log(greenBright("👍 done!"))
 
     console.log(
