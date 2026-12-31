@@ -28,6 +28,8 @@ $> pnpm create wdi5@latest -- --ts
 
 Note that this quickstart command is suited as a complimentary tool [to `yo easy-ui5`!](https://github.com/SAP/generator-easy-ui5)
 
+With `--ts`, the test configuration uses the SAPUI5 or OpenUI5 types already declared in your application's `package.json` and keeps the selected version. If neither is declared, the initializer installs `@openui5/types`.
+
 ## How it works
 
 The initializer will…
